@@ -1,0 +1,368 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    13px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    sans-serif;
+}
+#app {
+  display: flex;
+  height: 100vh;
+}
+#main {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+#graph {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  --bpe-accent: var(--accent);
+}
+
+#tabs {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  background: var(--panel-2);
+  border-block-end: 1px solid var(--line);
+  min-block-size: 32px;
+}
+#tabs .tabs-list {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-inline-size: 0;
+}
+#tabs .tab-wrap {
+  display: flex;
+  align-items: center;
+  border-inline-end: 1px solid var(--line);
+  background: var(--panel-2);
+  flex: none;
+}
+#tabs .tab-wrap.is-active {
+  background: var(--bg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+#tabs .tab {
+  font: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  padding-block: 6px;
+  padding-inline: 12px 4px;
+  cursor: pointer;
+  max-inline-size: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tabs .tab-wrap.is-active .tab {
+  color: var(--text);
+}
+#tabs .tab:hover {
+  color: var(--text);
+}
+#tabs .tab-input {
+  font: inherit;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  padding: 3px 6px;
+  margin-inline: 6px 2px;
+  inline-size: 180px;
+}
+#tabs .tab-close {
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-faint);
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  padding: 2px 6px;
+  margin-inline-end: 4px;
+  cursor: pointer;
+}
+#tabs .tab-close:hover {
+  color: var(--danger-hover);
+  background: var(--hover);
+}
+#tabs .tab-add {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  padding: 0 12px;
+  cursor: pointer;
+  flex: none;
+}
+#tabs .tab-add:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+#tabs :is(.tab, .tab-close, .tab-add):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#split {
+  inline-size: 5px;
+  flex: none;
+  cursor: col-resize;
+  background: var(--line);
+}
+#split:hover,
+#split.is-drag {
+  background: var(--accent);
+}
+#side {
+  inline-size: 440px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  min-inline-size: 0;
+}
+#stage {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+  background-color: var(--checker-a);
+  background-image: conic-gradient(var(--checker-b) 25%, transparent 0 50%, var(--checker-b) 0 75%, transparent 0);
+  background-size: 24px 24px;
+}
+#view {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+#stage .nogl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  color: var(--err-text);
+}
+
+#bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--line);
+}
+#bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+#bar .bar-field {
+  gap: 6px;
+  color: var(--text-dim);
+}
+#bar .bar-break {
+  flex-basis: 100%;
+  block-size: 0;
+}
+#bar input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+#bar select,
+#bar button,
+#tex header button,
+.dlg button {
+  font: inherit;
+  color: inherit;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+#bar button:hover,
+#bar select:hover,
+#tex header button:hover,
+.dlg button:hover {
+  border-color: var(--border-strong);
+}
+:is(#bar, #tex, .dlg) :is(button, select):focus-visible,
+.tex-item:focus-visible,
+#log li:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#bar .grow {
+  flex: 1;
+}
+
+#log {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px 12px;
+  overflow: auto;
+  flex: 1;
+  font:
+    12px/1.45 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+#log li {
+  padding-block: 3px;
+  padding-inline: 18px 4px;
+  position: relative;
+  border-radius: 3px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#log li[data-node] {
+  cursor: pointer;
+}
+#log li[data-node]:hover {
+  background: var(--hover);
+}
+#log li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 5px;
+  top: 9px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--err);
+}
+#log li.is-warning::before {
+  background: var(--warn);
+}
+#log li.is-ok::before {
+  background: var(--ok);
+}
+
+#tex {
+  border-block-end: 1px solid var(--line);
+  padding: 6px 10px 8px;
+}
+#tex.is-drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+#tex header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 6px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+#tex header button {
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 2px 8px;
+}
+#tex-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-block-size: 118px;
+  overflow: auto;
+}
+.tex-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 100%;
+  padding-block: 3px;
+  padding-inline: 3px 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--item-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tex-item:hover {
+  border-color: var(--accent);
+}
+.tex-item img {
+  inline-size: 32px;
+  block-size: 32px;
+  object-fit: cover;
+  border-radius: 2px;
+  background: var(--thumb-bg);
+  flex: none;
+}
+.tex-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 120px;
+}
+.tex-item button {
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.tex-item button:hover {
+  color: var(--danger-hover);
+}
+.tex-hint {
+  color: var(--text-faint);
+  padding: 6px 2px;
+}
+
+.dlg {
+  max-inline-size: min(420px, 90vw);
+  padding: 16px 18px 14px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px var(--shadow);
+}
+.dlg::backdrop {
+  background: var(--backdrop);
+}
+.dlg p {
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+}
+.dlg-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dlg button.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
