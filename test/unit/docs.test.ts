@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NODES, CATEGORIES } from '../../src/nodes';
+import { NODES, CATEGORIES } from '@blueprintsjs/shader';
 import { nodeReference } from './node-reference';
 
 const root = resolve(__dirname, '../..');

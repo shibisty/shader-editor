@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compile } from '../../src/compiler';
-import { toHlsl, unityShader } from '../../src/export-unity';
-import { threeModule } from '../../src/export-three';
+import { compile, threeModule, toHlsl, unityShader } from '@blueprintsjs/shader';
 import { psxExample } from '../../src/examples';
 import { mk, registry } from '../helpers';
 

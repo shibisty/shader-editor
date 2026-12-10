@@ -1,6 +1,6 @@
-// Example graphs (plain blueprintsjs JSON, built with createBlueprint).
-import { createBlueprint } from 'blueprintsjs';
-import type { Blueprint, NodeInstance, PinRef } from 'blueprintsjs';
+// Example graphs (plain blueprintsjs JSON of type `shader`).
+import type { Blueprint, NodeInstance, PinRef } from '@blueprintsjs/core';
+import { createShader } from '@blueprintsjs/shader';
 
 /** [id, type, position, props?, extra fields?] */
 type NodeSpec = [string, string, [number, number], Record<string, unknown>?, Partial<NodeInstance>?];
@@ -16,7 +16,7 @@ const ref = (s: string): PinRef => {
 const GREEN = '#3f7a2a'; // header of "property" nodes, as in Amplify
 
 function build(nodes: NodeSpec[], links: LinkSpec[]): Blueprint {
-  const bp = createBlueprint({ name: 'Shader' });
+  const bp: Blueprint = createShader({ name: 'Shader' });
   bp.nodes = nodes.map(([id, type, pos, props, extra]) => ({ id, type, pos, ...(props ? { props } : {}), ...(extra || {}) }));
   bp.links = links.map(([a, b]) => ({ from: ref(a), to: ref(b) }));
   return bp;

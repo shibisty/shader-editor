@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { NodeRegistry, createBlueprint } from 'blueprintsjs';
-import type { Blueprint, PinRef } from 'blueprintsjs';
-import { NODES } from '../src/nodes';
+import type { Blueprint, PinRef } from '@blueprintsjs/core';
+import { createShader, createShaderRegistry } from '@blueprintsjs/shader';
 
-export const registry = new NodeRegistry(NODES);
+export const registry = createShaderRegistry();
 
 const ref = (s: string): PinRef => {
   const [node = '', pin = ''] = s.split('.');
@@ -12,7 +11,7 @@ const ref = (s: string): PinRef => {
 
 /** Small graph: [[id, type, props?]], [['a.Out', 'b.In']]. */
 export const mk = (nodes: [string, string, Record<string, unknown>?][], links: [string, string][]): Blueprint => {
-  const bp = createBlueprint({ name: 't' });
+  const bp: Blueprint = createShader({ name: 't' });
   bp.nodes = nodes.map(([id, type, props]) => ({ id, type, pos: [0, 0], props }));
   bp.links = links.map(([a, b]) => ({ from: ref(a), to: ref(b) }));
   return bp;

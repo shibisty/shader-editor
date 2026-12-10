@@ -1,6 +1,6 @@
 # Node reference
 
-<!-- Generated from src/nodes.ts by test/unit/node-reference.ts: do not edit, run `npm run docs:nodes`. -->
+<!-- Generated from the node definitions of @blueprintsjs/shader by test/unit/node-reference.ts: do not edit, run `npm run docs:nodes`. -->
 
 46 nodes in 7 categories. Inputs accept any type (a float wired to a vector input is splatted, a vector wired to a float input is averaged); the default of an input is the value it has while nothing is wired to it, and it can be retyped on the node: `0.5`, `1, 0.5, 0`, `#ff8800` (sRGB), `uv`, `pos`, `normal` — see [Editor → Values on inputs](editor.md#values-on-unconnected-inputs).
 

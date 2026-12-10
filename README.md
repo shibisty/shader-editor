@@ -1,8 +1,8 @@
 # Shader Blueprints
 
 Node-based shader editor in the spirit of Blender's shader editor, built on
-[`blueprintsjs`](https://www.npmjs.com/package/blueprintsjs) (graph model + `GraphEditor`) with its own
-graph → GLSL compiler and a WebGL2 preview. TypeScript + Vite; interface in English, Russian and Ukrainian;
+[blueprintsjs](https://www.npmjs.com/package/@blueprintsjs/core): the graph model (`@blueprintsjs/core`), the editor
+(`@blueprintsjs/editor`) and the shader nodes with their graph → GLSL compiler (`@blueprintsjs/shader`), plus a WebGL2 preview. TypeScript + Vite; interface in English, Russian and Ukrainian;
 dark, light and system themes.
 
 ![Shader Blueprints: graph, block settings and live preview](docs/images/overview-dark.png)
@@ -31,9 +31,9 @@ npm run dev           # http://localhost:5173  (?lang=en | ru | uk)
 npm run build         # type check + production build into dist/
 ```
 
-`blueprintsjs` comes from npm (0.2.0). Its editor stylesheet is dark-only, so `src/theme/editor-theme.ts` adds the
-token-based stylesheet of blueprintsjs 0.3.0 (light and `auto` themes) on top of it; when 0.3.0 is published, update the
-dependency and delete that file (the app already uses the native `setTheme` when it exists).
+The blocks, the compiler and the exporters live in the blueprintsjs monorepo as
+[`@blueprintsjs/shader`](https://www.npmjs.com/package/@blueprintsjs/shader) (`packages/shader`): this app is the editor
+around them — projects, preview, texture library, examples, interface. All three packages come from npm (`^1.0.1`).
 
 ## Checks
 
@@ -56,8 +56,8 @@ the output fails `exports.snapshot.test.ts`; when the change is intended, `npm r
 
 ## How it fits together
 
-The graph is a standard blueprintsjs blueprint; `src/compiler.ts` turns it into a GLSL ES 3.00 vertex + fragment pair,
-`src/preview.ts` draws it, `src/nodes.ts` defines the blocks. The file-by-file map, the compiler's steps, storage,
+The graph is a blueprintsjs blueprint of type `shader`; `@blueprintsjs/shader` defines the blocks and turns the graph into
+a GLSL ES 3.00 vertex + fragment pair, `src/preview.ts` draws it. The file-by-file map, the compiler's steps, storage,
 translations and themes are in [How it works](docs/architecture.md).
 
 ## Projects
@@ -166,14 +166,15 @@ surface detail; colours: water tint, ground, background, light.
 ![The interface in Russian](docs/images/ui-ru.png)
 
 The language comes from `?lang=`, then the saved choice, then the browser's languages (English otherwise), and can be
-changed in the toolbar (saved). Dictionaries are flat JSON:
+changed in the toolbar (saved). Texts come from three places:
 
-* `app.*` — this app's interface; `diag.<code>` / `warn.<code>` — compiler diagnostics, with `{placeholders}`;
-* `node.<type>`, `label.<English label>` (pins, settings **and select options**), `cat.<category>`, `desc.<type>` — node texts for the editor
-  (English needs none: the node definitions are English). The editor's own interface comes from `blueprintsjs/locales`.
+* `src/i18n/*.json` — this app's interface (`app.*`, with `{placeholders}`);
+* `@blueprintsjs/shader/locales` — block titles, settings, options, descriptions and the compiler's diagnostics;
+* `@blueprintsjs/editor/locales` — the editor's own interface.
 
-To add a language: copy `src/i18n/en.json` + the node keys of `ru.json` to `xx.json`, translate, and add `xx` to `LANGS` in
-`src/i18n/index.ts`. `test/unit/i18n.test.ts` checks that every dictionary has the same keys and placeholders and covers every node.
+To add a language: translate `src/i18n/en.json` to `xx.json` and add `xx` to `LANGS` in `src/i18n/index.ts`; the block texts
+go into `packages/shader/src/locales` of the blueprintsjs monorepo. `test/unit/i18n.test.ts` checks that the app dictionaries
+have the same keys and placeholders.
 
 ## Themes
 
@@ -181,8 +182,8 @@ To add a language: copy `src/i18n/en.json` + the node keys of `ru.json` to `xx.j
 
 *Dark* (default), *Light* and *System* (follows the OS, live). The choice is saved and applied by a small script in
 `index.html` before the styles load, so there is no flash. App colours are the tokens in `src/theme/tokens.css`
-(`style.css` has no colour literals — a test checks it); the graph editor uses blueprintsjs' `--bpe-*` tokens
-(`src/theme/editor-theme.ts` until blueprintsjs 0.3.0 with `setTheme()` is published).
+(`style.css` has no colour literals — a test checks it); the graph editor has its own dark / light / auto themes
+(`GraphEditor` option `theme`, `setTheme()`), styled with `--bpe-*` tokens.
 
 ## Lighting and relief
 
@@ -239,7 +240,6 @@ Plain numbers are linear. A float wired to a vector input is splatted; a vector 
 
 ## Adding a node
 
-A block is a blueprintsjs `NodeDef` plus a `glsl(c)` handler in `NODES` (`src/nodes.ts`), with its translations in
-`ru.json` / `uk.json`; `npm run docs:nodes` adds it to the reference. Step by step, with the handler API, in
-[How it works → Adding a block](docs/architecture.md#adding-a-block); the blueprintsjs limits that shaped the design are
-at the end of the same page.
+Blocks are part of `@blueprintsjs/shader`: a blueprintsjs `NodeDef` plus a `glsl(c)` handler in
+`packages/shader/src/nodes.ts` of the blueprintsjs monorepo, with translations in its `locales`. An app can also add its
+own with `createShaderRegistry([myNode])`. Step by step in [How it works → Adding a block](docs/architecture.md#adding-a-block).

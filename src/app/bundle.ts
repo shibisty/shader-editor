@@ -1,6 +1,6 @@
 // Export / import file: either a plain blueprint, or a bundle with the images the graph uses.
-import { normalizeBlueprint } from 'blueprintsjs';
-import type { Blueprint } from 'blueprintsjs';
+import type { Blueprint } from '@blueprintsjs/core';
+import { normalizeShader } from '@blueprintsjs/shader';
 
 export const BUNDLE_FORMAT = 'shader-blueprints';
 export const BUNDLE_VERSION = 1;
@@ -42,7 +42,7 @@ export function parseImport(data: unknown): { blueprint: Blueprint; textures: Re
       if (typeof url === 'string' && url.startsWith('data:image/')) textures[name] = url;
     }
   }
-  return { blueprint: normalizeBlueprint(raw), textures };
+  return { blueprint: normalizeShader(raw), textures };
 }
 
 /** A file-name-safe version of a project name. */

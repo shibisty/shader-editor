@@ -1,7 +1,8 @@
 # Working in the editor
 
-The graph editor is [blueprintsjs](https://www.npmjs.com/package/blueprintsjs)' `GraphEditor`; Shader Blueprints gives it
-the shader blocks, compiles what you build and shows it. This page goes through the window from the graph outwards.
+The graph editor is `GraphEditor` of [`@blueprintsjs/editor`](https://www.npmjs.com/package/@blueprintsjs/editor) with the
+shader blocks of [`@blueprintsjs/shader`](https://www.npmjs.com/package/@blueprintsjs/shader); Shader Blueprints compiles
+what you build and shows it. This page goes through the window from the graph outwards.
 
 ## Adding blocks
 
@@ -57,8 +58,8 @@ Some settings change the pins: the *Math* and *Vector Math* operation, *Count* o
 
 ## The code tab
 
-*JavaScript* in the editor bar (the name comes from blueprintsjs) shows the generated shader: the vertex stage, then the
-fragment stage, GLSL ES 3.00, exactly what the preview runs. Each block's code starts with a `// id · Title` comment;
+*GLSL* in the editor bar shows the generated shader: the vertex stage, then the fragment stage, GLSL ES 3.00, exactly
+what the preview runs. Each block's code starts with a `// id · Title` comment;
 click that line to jump to the block. *Copy GLSL* in the toolbar copies the same text.
 
 ![The generated GLSL of the Godot fire](images/code-view.png)
@@ -83,8 +84,7 @@ red. A line that belongs to a block is clickable and selects that block; the blo
 | Normal Map / Bump works only in the fragment stage | They need screen-space derivatives; do not feed them into *Vertex Offset* or *Per Vertex*. |
 | Cannot use "…" (Custom GLSL) | Pins are written `name:float`, `name:vec3` or `name:color`, unique, not a GLSL keyword. |
 
-The editor bar's ⚠ counter also shows *The blueprint has no event node* — that is blueprintsjs' check for JavaScript
-blueprints and does not apply to shaders; ignore it.
+The same problems are listed in the details panel (with nothing selected) and counted by the ⚠ button of the editor bar.
 
 ## The preview
 

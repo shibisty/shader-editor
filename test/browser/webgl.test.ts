@@ -1,15 +1,11 @@
 // The generated shaders compiled by a real WebGL2 driver (the unit tests only look at the text).
 import { afterAll, describe, expect, it } from 'vitest';
-import { NodeRegistry } from 'blueprintsjs';
-import { NODES } from '../../src/nodes';
-import { compile } from '../../src/compiler';
+import type { Blueprint } from '@blueprintsjs/core';
+import { NODES, compile, createShader, createShaderRegistry, threeFragment, threeVertex } from '@blueprintsjs/shader';
 import { EXAMPLES } from '../../src/examples';
 import { Preview, errorLine, nodeAtLine } from '../../src/preview';
-import { threeFragment, threeVertex } from '../../src/export-three';
-import { createBlueprint } from 'blueprintsjs';
-import type { Blueprint } from 'blueprintsjs';
 
-const registry = new NodeRegistry(NODES);
+const registry = createShaderRegistry();
 const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
 canvas.style.cssText = 'width:64px;height:64px';
 document.body.append(canvas);
@@ -17,7 +13,7 @@ const preview = new Preview(canvas, { animate: false });
 afterAll(() => preview.destroy());
 
 const single = (type: string, pin: string | undefined, props?: Record<string, unknown>): Blueprint => {
-  const bp = createBlueprint({ name: 't' });
+  const bp: Blueprint = createShader({ name: 't' });
   bp.nodes = [
     { id: 'x', type, pos: [0, 0], props },
     { id: 'o', type: 'out.material', pos: [0, 0] },

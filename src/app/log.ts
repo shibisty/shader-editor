@@ -1,6 +1,6 @@
 // Diagnostics list under the preview (click → focus the node).
 import { tr } from '../i18n';
-import type { Severity } from '../types';
+import type { Severity } from '@blueprintsjs/shader';
 import { el } from './dom';
 
 export interface LogItem {

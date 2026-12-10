@@ -22,9 +22,6 @@
     "browsers": "playwright install chromium",
     "docs:screenshots": "node scripts/screenshots.mjs"
   },
-  "dependencies": {
-    "blueprintsjs": "^0.2.0"
-  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
@@ -43,5 +40,10 @@
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "dependencies": {
+    "@blueprintsjs/core": "^1.0.1",
+    "@blueprintsjs/editor": "^1.0.1",
+    "@blueprintsjs/shader": "^1.0.1"
   }
 }

@@ -1,7 +1,7 @@
 // Builds docs/nodes.md (the node reference) from the node definitions, so it cannot drift from the code.
 // docs.test.ts compares the file with this output; `npm run docs:nodes` rewrites it.
-import type { PinDef } from 'blueprintsjs';
-import type { ShaderNodeDef } from '../../src/types';
+import type { PinDef } from '@blueprintsjs/core';
+import type { ShaderNodeDef } from '@blueprintsjs/shader';
 
 const CATEGORY_TITLES: Record<string, string> = {
   input: 'Input',
@@ -13,7 +13,7 @@ const CATEGORY_TITLES: Record<string, string> = {
   output: 'Output',
 };
 
-const TYPE_NAMES: Record<string, string> = { number: 'float', vec3: 'vector', color: 'color', any: 'any' };
+const TYPE_NAMES: Record<string, string> = { float: 'float', vec3: 'vector', color: 'color', any: 'any' };
 
 /** Text safe inside a Markdown table cell. */
 const cell = (v: unknown): string =>
@@ -50,7 +50,7 @@ export function nodeReference(nodes: readonly ShaderNodeDef[], categories: reado
   const out: string[] = [];
   out.push('# Node reference');
   out.push('');
-  out.push('<!-- Generated from src/nodes.ts by test/unit/node-reference.ts: do not edit, run `npm run docs:nodes`. -->');
+  out.push('<!-- Generated from the node definitions of @blueprintsjs/shader by test/unit/node-reference.ts: do not edit, run `npm run docs:nodes`. -->');
   out.push('');
   out.push(
     `${nodes.length} nodes in ${categories.length} categories. Inputs accept any type (a float wired to a vector input is splatted, a vector wired to a float input is averaged); ` +

@@ -22,7 +22,7 @@ picks the interface language; after that the choice in the toolbar is remembered
 | Area | |
 |---|---|
 | **Project tabs** (top left) | Every tab is a separate shader with its own preview settings. **+** adds one, double-click renames, **×** deletes. |
-| **Editor bar** | The project name, *Graph* / *JavaScript* tabs (the second one shows the generated GLSL), undo / redo, comment, fit, problems. |
+| **Editor bar** | The project name, the *Shader* badge, *Graph* / *GLSL* tabs (the second one shows the generated shader), undo / redo, comment, fit, problems. |
 | **Palette** (left) | All blocks by category, with a search field. Drag a block onto the graph. |
 | **Graph** (middle) | The shader itself. A minimap and the zoom level are in the corners. |
 | **Details** (right of the graph) | Settings and input values of the selected block, its description; with nothing selected — the editor's shortcuts and problems. |
@@ -46,7 +46,7 @@ That is already a complete shader — clouds of noise coloured by a ramp. Things
    components, so *Time* in step 3 moved the clouds along the diagonal.)
 5. Switch the preview to **Plane** and turn **Spin** off to see the texture flat.
 
-Everything is saved as you go. Open the *JavaScript* tab to see the shader the graph became, and *Copy GLSL* to take it
+Everything is saved as you go. Open the *GLSL* tab to see the shader the graph became, and *Copy GLSL* to take it
 with you. When a value cannot be read or a wire makes a loop, the block is outlined in red and the log says why
 (see [Problems](editor.md#problems-and-the-log)).
 

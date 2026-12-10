@@ -1,15 +1,22 @@
 # How it works
 
 ```
- blueprintsjs GraphEditor ──onChange──▶ App ──compile()──▶ { vertex, fragment, diagnostics, textures }
-        ▲   (nodes.ts defs)              │                          │
+ GraphEditor + shaderEditor() ──onChange──▶ App ──compile()──▶ { vertex, fragment, diagnostics, textures }
+        ▲   (@blueprintsjs/shader nodes)    │                          │
         │                                │                          ├──▶ Preview (WebGL2)  ──GLSL error──┐
    IndexedDB projects ◀──persist()───────┘                          ├──▶ Log ◀───────────────────────────┘
                                                                     └──▶ Copy GLSL · three.js · Unity
 ```
 
-The graph is a standard blueprintsjs blueprint (`nodes`, `links`, `props`, `comments`), edited by blueprintsjs'
-`GraphEditor`. Every change goes to the app, which compiles the graph (debounced, 60 ms), hands the shader to the preview,
+The app stands on three packages of the blueprintsjs monorepo:
+
+| Package | What the app takes from it |
+|---|---|
+| `@blueprintsjs/core` | The graph model: `Blueprint`, `NodeRegistry`, normalisation, the editing model behind the editor. |
+| `@blueprintsjs/editor` | `GraphEditor` — palette, canvas, details panel, problems, undo, clipboard, themes — and its translations. |
+| `@blueprintsjs/shader` | The blocks, the graph → GLSL compiler, the three.js and Unity exporters, `shaderEditor()` (GLSL tab, *Disabled* switch), the block texts in Russian and Ukrainian. |
+
+The graph is a blueprint of type `shader` (`nodes`, `links`, `props`, `comments`). Every change goes to the app, which compiles the graph (debounced, 60 ms), hands the shader to the preview,
 writes the diagnostics to the log and saves the project. Nothing runs on a server.
 
 ## Source map
@@ -22,20 +29,19 @@ writes the diagnostics to the log and saves the project. Nothing runs on a serve
 | `src/app/toolbar.ts`, `textures-panel.ts`, `log.ts`, `splitter.ts`, `dialog.ts` | Interface parts. `dialog.ts` replaces `confirm` / `alert` with themed, translated dialogs. |
 | `src/app/bundle.ts` | The export / import file format, with validation. |
 | `src/app/settings.ts` | `localStorage` keys: last project, clipboard, theme, language, the pending save. |
-| `src/types.ts` | Shared types: `ShaderNodeDef`, `GlslContext`, `Diagnostic`, `CompileResult`, … |
-| `src/nodes.ts` | The blocks: blueprintsjs `NodeDef` (pins, settings, category) + a `glsl(c)` handler each. |
-| `src/compiler.ts` | Blueprint → GLSL ES 3.00 (vertex + fragment), diagnostics. |
-| `src/glsl-lib.ts` | GLSL helpers (noise, fbm, voronoi, the effect scenes, …), emitted once and only when used. |
 | `src/preview.ts` | WebGL2 renderer: meshes, uniforms, textures, GLSL error → line. |
-| `src/export-three.ts`, `export-unity.ts` | Exporters (see [Exporting](export.md)). |
 | `src/textures.ts`, `backgrounds.ts`, `psx-images.ts` | Image library (IndexedDB) and the generated / bundled built-in images. |
 | `src/examples.ts` | The example graphs and the preview settings each is meant for. |
-| `src/i18n/` | Dictionaries (`en.json`, `ru.json`, `uk.json`), `tr()`, language detection, editor and diagnostic texts. |
-| `src/theme/` | `tokens.css` (app colours), theme switching, the editor's light / auto theme until blueprintsjs 0.3.0. |
+| `src/i18n/` | The app's dictionaries (`en.json`, `ru.json`, `uk.json`), `tr()`, language detection, the editor's and the compiler's texts. |
+| `src/theme/` | `tokens.css` (app colours), theme switching. |
+
+In `@blueprintsjs/shader` (`packages/shader/src` of the monorepo): `nodes.ts` (the blocks), `compiler.ts`, `glsl-lib.ts`
+(GLSL helpers: noise, fbm, voronoi, the effect scenes…, emitted once and only when used), `diagnostics.ts`,
+`export-three.ts`, `export-unity.ts`, `plugin.ts`, `editor/`, `locales/`.
 
 ## The compiler
 
-`compile(blueprint, registry, options)` in `src/compiler.ts`:
+`compile(blueprint, registry, options)` of `@blueprintsjs/shader`:
 
 1. **Find the root.** The first enabled *Material Output* (no output → error, several → warning).
 2. **Two stages.** The fragment stage starts from the output's *Color*, *Alpha* and *Normal* inputs; the vertex stage from
@@ -55,8 +61,9 @@ them — the Unity exporter does.
 
 ### Types and conversions
 
-GLSL types are `float` and `vec3`. Output pins carry the real type (`number`, `vec3`, `color`); **input pins are `any`**,
-because blueprintsjs' `PinType` is a closed set with a fixed connection rule. `c.in(pin, type)` converts: float → vec3
+GLSL types are `float` and `vec3`. Output pins carry the real type (`float`, `vec3`, `color` — the plugin registers them
+with their socket colours); **input pins are `any`**, so any output can feed any input, and the editor shows a text field
+for the value of an unconnected one (`PinTypeDef.literal: 'string'`). `c.in(pin, type)` converts: float → vec3
 splats, vec3 → float averages (`dot(v, vec3(1/3))`). An input without a wire uses its typed value (`parseLiteral`: numbers,
 vectors, sRGB hex → linear, `uv` / `pos` / `normal`) or its default.
 
@@ -69,7 +76,7 @@ vectors, sRGB hex → linear, `uv` / `pos` / `normal`) or its default.
 | `c.prop(id)` | A setting (or its default). |
 | `c.line(code)` | A statement before the outputs (temporaries, loops). |
 | `c.tmp(hint)` | A fresh local name. |
-| `c.use(helper)` | Include a helper of `glsl-lib.ts`. |
+| `c.use(helper)` | Include a helper of `HELPERS` (`glsl-lib.ts`). |
 | `c.fn(name, code)` | Add a function definition once per name. |
 | `c.texture(name)` | The sampler uniform for a library image. |
 | `c.f(n)` | A GLSL float literal. |
@@ -79,8 +86,10 @@ vectors, sRGB hex → linear, `uv` / `pos` / `normal`) or its default.
 ### Diagnostics
 
 A diagnostic is `{ severity, code, params, nodeId, message }`. `code` is stable (`no-output`, `many-outputs`, `cycle`,
-`bad-literal`, `unknown-helper`, `unknown-node`, `no-glsl`, `compile-error`, `node-warning` + a `warning` code); the
-interface translates `diag.<code>` / `warn.<code>` with the params, `message` is the English text for logs and tests.
+`bad-literal`, `unknown-helper`, `unknown-node`, `no-glsl`, `compile-error`, `node-warning` + a `warning` code);
+`message` is the English text for logs and tests, `shaderDiagnosticText(t, d)` translates it (`diag.shader.<code>` in the
+package's dictionaries) — the log under the preview uses it. The plugin's `diagnose` gives the same problems to the
+editor, so they also appear in its problem list and ⚠ counter.
 When the GPU driver rejects the shader, `errorLine()` reads the line number from the info log and `nodeAtLine()` finds the
 closest `// <id> · ` comment above it, so the error points at a block too.
 
@@ -104,57 +113,50 @@ Without IndexedDB (private modes of some browsers) both fall back to memory for 
 
 ## Translations
 
-`src/i18n/*.json` are flat dictionaries. `app.*` is this app's interface, `diag.*` / `warn.*` the diagnostics, and the
-block texts for the editor: `node.<type>` (title), `cat.<category>`, `label.<English label>` (pins, settings, select
-options), `desc.<type>`. English needs no block keys — the definitions in `nodes.ts` are English. The editor's own
-interface comes from `blueprintsjs/locales`. Changing the language rebuilds the editor with the same graph and view.
+`src/i18n/*.json` are flat dictionaries of this app's interface (`app.*`). The editor gets
+`createText(shaderLocales[lang], editorLocales[lang])`: block titles, settings, options, descriptions and diagnostics
+from `@blueprintsjs/shader/locales`, the editor's own interface from `@blueprintsjs/editor/locales`. English needs no
+dictionary — the definitions are English. Changing the language rebuilds the editor with the same graph and view.
 
-**Adding a language:** copy `en.json` plus the block keys of `ru.json` to `xx.json`, translate, add `xx` to `LANGS` in
-`src/i18n/index.ts`. `test/unit/i18n.test.ts` checks that every dictionary has the same keys and placeholders and covers
-every block.
+**Adding a language:** translate `en.json` to `xx.json` and add `xx` to `LANGS` in `src/i18n/index.ts`; add `xx` to the
+locales of `@blueprintsjs/shader` and `@blueprintsjs/editor` in the monorepo (their tests check coverage).
+`test/unit/i18n.test.ts` checks that the app dictionaries have the same keys and placeholders.
 
 ## Themes
 
 `src/theme/tokens.css` holds the app colours per theme as CSS custom properties; `style.css` uses only tokens (a test
-checks it). The editor is themed through blueprintsjs' `--bpe-*` tokens. A small inline script in `index.html` applies the
-saved theme before the styles load, so there is no flash; *System* follows `prefers-color-scheme` live.
-
-blueprintsjs 0.2.0 on npm has a dark-only stylesheet: `src/theme/editor-theme.ts` adds the token-based stylesheet of 0.3.0
-on top of it. When 0.3.0 is published, update the dependency and delete that file (the app already calls the native
-`setTheme()` when it exists).
+checks it). The editor has its own dark, light and auto themes (`theme` option, `setTheme()`), styled with `--bpe-*`
+tokens; *System* maps to `auto`. A small inline script in `index.html` applies the saved theme before the styles load, so
+there is no flash; *System* follows `prefers-color-scheme` live.
 
 ## Adding a block
 
-1. Add a definition to `NODES` in `src/nodes.ts`. `def()` adds the no-op `compile` that keeps the editor's JavaScript
-   checks quiet:
+Blocks live in `@blueprintsjs/shader`. Two ways to add one:
 
-   ```ts
-   def({
-     type: 'cv.step',
-     category: 'converter',
-     title: 'Step',
-     keywords: ['threshold', 'edge'],
-     description: 'Returns 0 below Edge and 1 from Edge up.',
-     ports: { inputs: [inp('Value', 'Value', 0.5), inp('Edge', 'Edge', 0.5)], outputs: [fo('Result', 'Result')] },
-     glsl: (c) => ({ Result: `step(${c.in('Edge', 'float')}, ${c.in('Value', 'float')})` }),
-   }),
-   ```
+**In the package** (for everyone): in the blueprintsjs monorepo, add a definition to `NODES` in
+`packages/shader/src/nodes.ts`:
 
-   `inp(id, label, default)` is an input; `fo`, `vo`, `co` are float, vector and colour outputs. Settings go in `props`
-   (`number`, `boolean`, `string`, `select` with `options`, `code`). Larger GLSL goes into a helper in `glsl-lib.ts`
-   (`{ code, deps }`) and is pulled in with `c.use()`.
-2. Translate it: `node.cv.step`, new `label.*`, `desc.cv.step` in `ru.json` and `uk.json` — `npm test` lists what is
-   missing.
-3. `npm run docs:nodes` regenerates [the node reference](nodes.md).
-4. The unit tests compile every block with every option; the browser tests compile them with a real WebGL2 driver — new
-   blocks are picked up automatically. Run `npm run golden:update` only if an example uses the block.
+```ts
+def({
+  type: 'cv.step',
+  category: 'converter',
+  title: 'Step',
+  keywords: ['threshold', 'edge'],
+  description: 'Returns 0 below Edge and 1 from Edge up.',
+  ports: { inputs: [inp('Value', 'Value', 0.5), inp('Edge', 'Edge', 0.5)], outputs: [fo('Result', 'Result')] },
+  glsl: (c) => ({ Result: `step(${c.in('Edge', 'float')}, ${c.in('Value', 'float')})` }),
+}),
+```
 
-## Limits of blueprintsjs that shaped this
+`def()` marks it as a shader node; `inp(id, label, default)` is an input; `fo`, `vo`, `co` are float, vector and colour
+outputs. Settings go in `props` (`number`, `boolean`, `string`, `select` with `options`, `code`). Larger GLSL goes into a
+helper in `glsl-lib.ts` (`{ code, deps }`), pulled in with `c.use()`. Translate it in `src/locales/ru.ts` and `uk.ts`
+(`node.cv.step`, new `label.*`, `desc.cv.step`) — the package's tests list what is missing and compile every block with
+every option. Release the package, update it here, run `npm run docs:nodes`; the browser tests then compile the new block
+with a real WebGL2 driver.
 
-* `PinType` is closed and `canConnect` is fixed, so inputs are `any` and the compiler converts; socket colours come from
-  `PIN_COLORS`. In TypeScript the shader pin types go through `asPinType()`.
-* Inline editors exist only for `string | number | boolean | element(s) | any`: vectors and colours are typed as text.
-* The editor's *JavaScript* tab name and its "no event node" check come from blueprintsjs' scripting use.
+**In this app only**: pass the definition to the registry in `src/app/app.ts` — `createShaderRegistry([step])` — with
+`type`, `category`, `graph: 'shader'`, pins (inputs of type `any`) and the `glsl` handler; its texts can go into the app
+dictionaries, which `editorText()` would then need to include.
 
-Small upstream changes that would remove the workarounds: an open `PinType`, a per-registry connect rule, pluggable
-inline editors per pin type (colour picker, vec3), and a configurable code-tab label.
+Run `npm run golden:update` only if an example uses the block.

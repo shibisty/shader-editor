@@ -1,40 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { DICTIONARIES, LANGS, detectLang, diagnosticText, setLang, tr } from '../../src/i18n';
+import { compile } from '@blueprintsjs/shader';
+import { DICTIONARIES, LANGS, detectLang, diagnosticText, editorText, getLang, isLang, setLang, tr, translateDom } from '../../src/i18n';
 import { format } from '../../src/i18n/format';
-import { compile } from '../../src/compiler';
-import { NODES } from '../../src/nodes';
 import { mk, registry } from '../helpers';
 import en from '../../src/i18n/en.json';
-import type { DiagnosticCode, NodeWarningCode } from '../../src/types';
 
-const keys = (d: Record<string, string>, re: RegExp) =>
-  Object.keys(d)
-    .filter((k) => re.test(k))
-    .sort();
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('dictionaries', () => {
-  it('every language has every app / diagnostic key', () => {
-    const ref = keys(en, /^(app|diag|warn)\./);
-    for (const l of LANGS) expect(keys(DICTIONARIES[l], /^(app|diag|warn)\./), l).toEqual(ref);
+  it('every language has every app key, and only app keys (node texts come with @blueprintsjs/shader)', () => {
+    const ref = Object.keys(en).sort();
+    expect(ref.every((k) => k.startsWith('app.'))).toBe(true);
+    for (const l of LANGS) expect(Object.keys(DICTIONARIES[l]).sort(), l).toEqual(ref);
   });
   it('translations keep the placeholders of the English text', () => {
     for (const l of LANGS) for (const [k, v] of Object.entries(en)) expect(placeholders(DICTIONARIES[l][k]!), `${l} ${k}`).toEqual(placeholders(v));
   });
-  it('ru and uk translate the same node texts, and cover every node title, category and option', () => {
-    const ref = keys(DICTIONARIES.ru, /^(node|label|cat|desc)\./);
-    expect(keys(DICTIONARIES.uk, /^(node|label|cat|desc)\./)).toEqual(ref);
-    const need = new Set<string>();
-    for (const d of NODES) {
-      need.add(`node.${d.type}`);
-      need.add(`cat.${d.category}`);
-      if (d.description) need.add(`desc.${d.type}`);
-      for (const p of d.props || []) {
-        if (p.label) need.add(`label.${p.label}`);
-        for (const o of p.options || []) if (o.label) need.add(`label.${o.label}`);
-      }
-    }
-    for (const k of need) expect(ref, k).toContain(k);
+  it('the editor texts: shader nodes and the editor in the language, English without a dictionary', () => {
+    expect(editorText('ru')('node.tex.noise', 'Noise Texture')).toBe('Шум');
+    expect(editorText('uk')('ui.graph', 'Graph')).not.toBe('Graph');
+    expect(editorText('en')('node.tex.noise', 'Noise Texture')).toBe('Noise Texture');
   });
   it('no empty strings', () => {
     for (const l of LANGS) for (const [k, v] of Object.entries(DICTIONARIES[l])) expect(v.trim(), `${l} ${k}`).not.toBe('');
@@ -59,24 +44,6 @@ describe('tr / diagnosticText', () => {
     expect(tr('app.ok')).toBe('Shader compiled');
     expect(format('{a} {b}', { a: 1 })).toBe('1 {b}');
   });
-  it('every diagnostic the compiler produces has a translation', () => {
-    const codes: DiagnosticCode[] = [
-      'no-output',
-      'many-outputs',
-      'cycle',
-      'bad-literal',
-      'unknown-helper',
-      'unknown-node',
-      'no-glsl',
-      'compile-error',
-      'node-warning',
-    ];
-    const warnings: NodeWarningCode[] = ['bad-pin', 'bad-stop', 'bad-color', 'ramp-stops', 'normalmap-vertex', 'bump-vertex'];
-    for (const l of LANGS) {
-      for (const c of codes) expect(DICTIONARIES[l], `${l} diag.${c}`).toHaveProperty(`diag.${c}`);
-      for (const w of warnings) expect(DICTIONARIES[l], `${l} warn.${w}`).toHaveProperty(`warn.${w}`);
-    }
-  });
   it('translates a real diagnostic with its parameters', () => {
     const r = compile(
       mk(
@@ -93,5 +60,34 @@ describe('tr / diagnosticText', () => {
     setLang('uk');
     expect(diagnosticText(d)).toMatch(/^Не можна використати «x:vec9»/);
     setLang('en');
+  });
+});
+
+describe('translateDom', () => {
+  it('fills text, tooltips and accessible names of marked elements', () => {
+    const el = (data: Record<string, string>) => ({
+      dataset: data,
+      textContent: '',
+      title: '',
+      attrs: {} as Record<string, string>,
+      setAttribute(k: string, v: string) {
+        this.attrs[k] = v;
+      },
+    });
+    const text = el({ i18n: 'app.ok' });
+    const tip = el({ i18nTitle: 'app.ok' });
+    const aria = el({ i18nAria: 'app.ok' });
+    const root = {
+      querySelectorAll: (sel: string) => (sel === '[data-i18n]' ? [text] : sel === '[data-i18n-title]' ? [tip] : [aria]),
+    } as unknown as ParentNode;
+    setLang('ru');
+    translateDom(root);
+    expect(getLang()).toBe('ru');
+    expect(text.textContent).toBe(DICTIONARIES.ru['app.ok']);
+    expect(tip.title).toBe(DICTIONARIES.ru['app.ok']);
+    expect(aria.attrs['aria-label']).toBe(DICTIONARIES.ru['app.ok']);
+    setLang('en');
+    expect(isLang('uk')).toBe(true);
+    expect(isLang('de')).toBe(false);
   });
 });

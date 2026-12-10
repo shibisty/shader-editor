@@ -1,10 +1,12 @@
-// Interface languages. Dictionaries are flat JSON files: `app.*` (this app), `diag.*` / `warn.*`
-// (compiler diagnostics by code), and the node texts the graph editor looks up (`node.*`, `label.*`,
-// `cat.*`, `desc.*`). English node texts are the node definitions themselves.
-import { createText } from 'blueprintsjs/editor';
-import type { Text } from 'blueprintsjs/editor';
-import { locales } from 'blueprintsjs/locales';
-import type { Diagnostic } from '../types';
+// Interface languages. The app's own texts are flat JSON files (`app.*`); the texts of the shader
+// nodes and the compiler's diagnostics come with @blueprintsjs/shader/locales, the editor's own with
+// @blueprintsjs/editor/locales. English node texts are the node definitions themselves.
+import { createText } from '@blueprintsjs/editor';
+import type { Text } from '@blueprintsjs/editor';
+import { locales as editorLocales } from '@blueprintsjs/editor/locales';
+import { shaderDiagnosticText } from '@blueprintsjs/shader';
+import type { Diagnostic } from '@blueprintsjs/shader';
+import { locales as shaderLocales } from '@blueprintsjs/shader/locales';
 import { format } from './format';
 import en from './en.json';
 import ru from './ru.json';
@@ -47,18 +49,15 @@ export function tr(key: MessageKey, params?: Record<string, string | number>): s
   return format(text, params);
 }
 
-/** Text lookup for the graph editor: our node texts first, then the editor's own dictionary. */
+/** Text lookup for the graph editor and the compiler: the shader nodes' texts, then the editor's own. */
 export function editorText(lang: Lang = current): Text {
   if (lang === 'en') return createText();
-  const own = locales[lang];
-  return createText(DICTIONARIES[lang], ...(own ? [own] : []));
+  return createText(shaderLocales[lang], editorLocales[lang]);
 }
 
 /** A compiler diagnostic in the current language. */
 export function diagnosticText(d: Pick<Diagnostic, 'code' | 'warning' | 'params' | 'message'>): string {
-  const key = d.code === 'node-warning' && d.warning ? `warn.${d.warning}` : `diag.${d.code}`;
-  const text = DICTIONARIES[current][key] ?? (en as Dict)[key];
-  return text ? format(text, d.params) : d.message;
+  return shaderDiagnosticText(editorText(), d);
 }
 
 /** Fills `[data-i18n]` (text), `[data-i18n-title]` (tooltip) and `[data-i18n-aria]` (accessible name) under `root`. */

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { editorTheme, isThemeMode, resolveTheme } from '../../src/theme';
+import { describe, expect, it, vi } from 'vitest';
+import { applyTheme, editorTheme, isThemeMode, onSystemThemeChange, resolveTheme } from '../../src/theme';
 import { readFileSync } from 'node:fs';
 
 describe('themes', () => {
@@ -27,10 +27,33 @@ describe('themes', () => {
   });
 });
 
-describe('editor theme stylesheet (blueprintsjs 0.2.0 shim)', async () => {
-  const { EDITOR_CSS, THEME_TOKENS } = await import('../../src/theme/editor-theme');
-  it('both themes define the same tokens, and every token the rules use is defined', () => {
-    expect(Object.keys(THEME_TOKENS.light).sort()).toEqual(Object.keys(THEME_TOKENS.dark).sort());
-    for (const m of EDITOR_CSS.matchAll(/var\(--bpe-([a-z0-9-]+)/g)) if (m[1] !== 'accent') expect(THEME_TOKENS.dark, m[1]).toHaveProperty(m[1]!);
+describe('applying themes', () => {
+  it('sets data-theme, the chosen mode and color-scheme on <html>', () => {
+    const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
+    const doc = { documentElement: root } as unknown as Document;
+    expect(applyTheme('light', doc)).toBe('light');
+    expect(root.dataset).toEqual({ theme: 'light', themeMode: 'light' });
+    expect(root.style.colorScheme).toBe('light');
+  });
+  it('follows the system setting while subscribed', () => {
+    const listeners = new Set<(e: { matches: boolean }) => void>();
+    const mq = {
+      matches: true,
+      addEventListener: (_: string, h: never) => listeners.add(h),
+      removeEventListener: (_: string, h: never) => listeners.delete(h),
+    };
+    vi.stubGlobal('matchMedia', () => mq);
+    try {
+      expect(resolveTheme('system')).toBe('light');
+      const seen: boolean[] = [];
+      const off = onSystemThemeChange((light) => seen.push(light));
+      listeners.forEach((h) => h({ matches: false }));
+      off();
+      expect(listeners.size).toBe(0);
+      expect(seen).toEqual([false]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(onSystemThemeChange(() => {})).toBeTypeOf('function'); // no matchMedia: a no-op
   });
 });

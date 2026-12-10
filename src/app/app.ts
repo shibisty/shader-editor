@@ -1,21 +1,17 @@
 // Application state and wiring: graph editor, live recompilation, preview, persistence.
-import { NodeRegistry, normalizeBlueprint } from 'blueprintsjs';
-import type { Blueprint, NodeDef, NodeInstance } from 'blueprintsjs';
-import { GraphEditor, PIN_COLORS, CATEGORY_COLORS } from 'blueprintsjs/editor';
-import { NODES, IMAGE_OPTIONS, CATEGORY_COLORS as SHADER_CATEGORY_COLORS, SOCKET_COLORS } from '../nodes';
-import { compile } from '../compiler';
+import type { Blueprint } from '@blueprintsjs/core';
+import { GraphEditor } from '@blueprintsjs/editor';
+import { IMAGE_OPTIONS, compile, createShaderRegistry, normalizeShader, shaderSource, threeModule, unityShader } from '@blueprintsjs/shader';
+import type { CompileOptions } from '@blueprintsjs/shader';
+import { editorCompileOptions, shaderEditor } from '@blueprintsjs/shader/editor';
 import { Preview, NoWebGLError, errorLine, nodeAtLine } from '../preview';
 import type { PreviewOptions } from '../preview';
 import { EXAMPLES, EXAMPLE_PREVIEW, fireFlowFinalExample, noiseExample } from '../examples';
 import { TextureLibrary } from '../textures';
-import { threeModule } from '../export-three';
-import { unityShader } from '../export-unity';
 import { diagnosticText, editorText, getLang, setLang, translateDom, tr } from '../i18n';
 import type { Lang } from '../i18n';
 import { applyTheme, editorTheme, onSystemThemeChange } from '../theme';
-import { setEditorTheme } from '../theme/editor-theme';
 import type { ThemeMode } from '../theme';
-import type { CompileOptions } from '../types';
 import { STORAGE_KEYS, settings } from './settings';
 import { makeExport, parseImport, BadImportError, fileBase } from './bundle';
 import { alertDialog, confirmDialog } from './dialog';
@@ -32,13 +28,11 @@ import { TexturesPanel } from './textures-panel';
 /** Data-like images (masks, noise, gradients) default to "Non-colour", the rest to sRGB. */
 export const isDataName = (name: string): boolean => /noise|gradient|mask|height|normal|rough|flow|alpha|ramp/i.test(name);
 
-const shaderText = (r: { vertex: string; fragment: string }) => `// ---- vertex ----\n${r.vertex}\n// ---- fragment ----\n${r.fragment}`;
-
 /** Preview settings of a project without its own. */
 const DEFAULT_PREVIEW: Required<ProjectPreview> = { mesh: 'sphere', lit: true, srgb: true, spin: true, lowres: false };
 
 export class App {
-  readonly registry = new NodeRegistry(NODES);
+  readonly registry = createShaderRegistry();
   readonly library = new TextureLibrary();
   readonly projects = new ProjectStore();
   /** The project shown in the editor. */
@@ -64,16 +58,14 @@ export class App {
   /** The active project has changes not yet written to the store. */
   private dirty = false;
 
-  readonly titleOpt: CompileOptions = {
-    title: (def: NodeDef, node: NodeInstance) => node.title || (this.editor ? this.editor.nodeTitle(def, node.type) : def ? def.title : node.type),
-  };
+  /** Compile options: node titles in the editor's language (in the GLSL comments). */
+  get titleOpt(): CompileOptions {
+    return this.editor ? editorCompileOptions(this.editor) : {};
+  }
 
   constructor({ lang, theme }: { lang: Lang; theme: ThemeMode }) {
     setLang(lang);
     this.themeMode = theme;
-    // Socket and header colours (the editor reads these objects when it draws).
-    Object.assign(PIN_COLORS, SOCKET_COLORS);
-    Object.assign(CATEGORY_COLORS, SHADER_CATEGORY_COLORS);
     this.textures = new TexturesPanel(this);
   }
 
@@ -129,7 +121,7 @@ export class App {
     this.themeMode = mode;
     settings.setTheme(mode);
     applyTheme(mode);
-    if (this.editor) setEditorTheme(this.editor, editorTheme(mode));
+    this.editor?.setTheme(editorTheme(mode));
   }
 
   setLanguage(lang: Lang): void {
@@ -159,7 +151,7 @@ export class App {
     const raw = settings.graph();
     if (raw) {
       try {
-        return normalizeBlueprint(JSON.parse(raw));
+        return normalizeShader(JSON.parse(raw), this.registry);
       } catch {
         /* broken storage: start from the example */
       }
@@ -201,7 +193,7 @@ export class App {
       const data = JSON.parse(raw) as { id?: string; blueprint?: unknown; preview?: ProjectPreview };
       const p = data.id ? this.projects.get(data.id) : undefined;
       if (p && data.blueprint && typeof data.blueprint === 'object') {
-        p.blueprint = normalizeBlueprint(data.blueprint);
+        p.blueprint = normalizeShader(data.blueprint, this.registry);
         if (data.preview) p.preview = data.preview;
         await this.projects.save(p);
       }
@@ -298,8 +290,9 @@ export class App {
       registry: this.registry,
       t: editorText(),
       embedded: true,
+      theme: editorTheme(this.themeMode),
       clipboardKey: STORAGE_KEYS.clipboard,
-      code: (b) => shaderText(compile(b, this.registry, this.titleOpt)),
+      extensions: [shaderEditor()],
       onChange: (b) => {
         const renamed = b.name !== this.current?.name;
         this.current = b;
@@ -311,7 +304,6 @@ export class App {
       // "Done" would remove the editor from the page: keep it open instead.
       onClose: (b) => setTimeout(() => this.mountEditor(b), 0),
     }).mount(this.graphEl);
-    setEditorTheme(this.editor, editorTheme(this.themeMode));
     this.current = this.editor.state.toJSON();
     this.recompile();
   }
@@ -325,7 +317,7 @@ export class App {
     const bp = this.current;
     if (!bp) return;
     const r = compile(bp, this.registry, this.titleOpt);
-    this.lastSource = shaderText(r);
+    this.lastSource = shaderSource(r);
     this.lastTextures = r.textures;
     const items: LogItem[] = r.diagnostics.map((d) => ({ severity: d.severity, text: diagnosticText(d), node: d.nodeId }));
     for (const name of r.textures) {

@@ -164,7 +164,7 @@ const shots = {
   async 'code-view'() {
     const page = await open();
     await example(page, 'godotFire', 2.4);
-    await page.evaluate(() => window.shaderApp.editor.setTab('code'));
+    await page.evaluate(() => window.shaderApp.editor.setTab('glsl'));
     await settle(page);
     await shotOf(page, '#graph', `${outDir}/code-view.png`);
     await page.context().close();

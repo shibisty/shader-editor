@@ -1,134 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { createBlueprint } from 'blueprintsjs';
-import { NODES } from '../../src/nodes';
-import { compile } from '../../src/compiler';
+import { compile, parsePins, threeFragment, threeModule, threeVertex, unityShader } from '@blueprintsjs/shader';
 import { declaredBeforeUse, mk, registry } from '../helpers';
-
-test('noise → ramp → output compiles to ordered GLSL', () => {
-  const bp = mk(
-    [
-      ['n1', 'in.texcoord'],
-      ['n2', 'tex.noise', { Scale: 8 }],
-      ['n3', 'col.ramp', { stops: '0:#000000, 0.5:#ff8800, 1:#ffffff' }],
-      ['n4', 'out.material'],
-    ],
-    [
-      ['n1.UV', 'n2.Vector'],
-      ['n2.Fac', 'n3.Fac'],
-      ['n3.Color', 'n4.Color'],
-    ],
-  );
-  const r = compile(bp, registry);
-  assert.deepEqual(r.diagnostics, []);
-  assert.match(r.fragment, /bp_fbm/);
-  assert.match(r.fragment, /return vec4\(v_n3_Color, clamp\(1\.0, 0\.0, 1\.0\)\);/);
-  declaredBeforeUse(r.fragment);
-  // unused outputs are not declared
-  assert.doesNotMatch(r.fragment, /v_n1_Normal/);
-});
-
-test('float feeds a vector input, vector feeds a float input', () => {
-  const bp = mk(
-    [
-      ['a', 'in.time'],
-      ['m', 'col.mix', { dataType: 'vector' }],
-      ['v', 'in.texcoord'],
-      ['mm', 'cv.math', { op: 'multiply' }],
-      ['o', 'out.material'],
-    ],
-    [
-      ['a.Time', 'm.A'],
-      ['v.UV', 'mm.A'],
-      ['mm.Value', 'm.B'],
-      ['m.Result', 'o.Color'],
-    ],
-  );
-  const r = compile(bp, registry);
-  assert.deepEqual(r.diagnostics, []);
-  assert.match(r.fragment, /vec3\(v_a_Time\)/);
-  assert.match(r.fragment, /dot\(v_v_UV, vec3\(1\.0 \/ 3\.0\)\)/);
-  declaredBeforeUse(r.fragment);
-});
-
-test('no output node is an error; cycles are cut', () => {
-  assert.equal(compile(mk([['a', 'in.time']], []), registry).hasErrors, true);
-  const bp = mk(
-    [
-      ['a', 'cv.math'],
-      ['b', 'cv.math'],
-      ['o', 'out.material'],
-    ],
-    [
-      ['a.Value', 'b.A'],
-      ['b.Value', 'a.A'],
-      ['b.Value', 'o.Alpha'],
-    ],
-  );
-  const r = compile(bp, registry);
-  assert.ok(r.diagnostics.some((d) => d.code === 'cycle'));
-  declaredBeforeUse(r.fragment);
-});
-
-test('dynamic pins: unary math has no B, vector math exposes both outputs', () => {
-  assert.deepEqual(
-    registry.ports('cv.math', { op: 'sine' }).inputs.map((p) => p.id),
-    ['A'],
-  );
-  assert.deepEqual(
-    registry.ports('cv.math', { op: 'add' }).inputs.map((p) => p.id),
-    ['A', 'B'],
-  );
-  assert.equal(registry.ports('col.mix', { dataType: 'float' }).outputs[0]?.type, 'number');
-  assert.equal(registry.ports('col.mix', {}).outputs[0]?.type, 'color');
-});
-
-test('every node type compiles from defaults without diagnostics', () => {
-  for (const def of NODES) {
-    if (def.type === 'out.material') continue;
-    const bp = mk(
-      [
-        ['x', def.type],
-        ['o', 'out.material'],
-      ],
-      [],
-    );
-    const outs = registry.ports('x', {}).outputs;
-    bp.links = outs[0] ? [{ from: ['x', outs[0].id], to: ['o', 'Color'] }] : [];
-    const r = compile(bp, registry);
-    assert.deepEqual(r.diagnostics, [], def.type);
-    declaredBeforeUse(r.fragment);
-  }
-});
-
-test('the real GraphState accepts these pin types and its own diagnostics stay quiet', async () => {
-  const { GraphState } = await import('blueprintsjs/editor');
-  const s = new GraphState(createBlueprint({ name: 'x' }), registry);
-  const uv = s.addNode('in.texcoord', [0, 0]);
-  const time = s.addNode('in.time', [0, 100]);
-  const noise = s.addNode('tex.noise', [200, 0]);
-  const mix = s.addNode('col.mix', [400, 0]);
-  const out = s.addNode('out.material', [600, 0]);
-  assert.ok(s.connect([uv, 'UV'], [noise, 'Vector']), 'vec3 → any');
-  assert.ok(s.connect([time, 'Time'], [noise, 'Scale']), 'float → any');
-  assert.ok(s.connect([noise, 'Color'], [mix, 'A']), 'color → any');
-  assert.ok(s.connect([mix, 'Result'], [out, 'Color']));
-  assert.deepEqual(
-    s.diagnostics().filter((d) => d.severity === 'error'),
-    [],
-  );
-  // dynamic pins: switching a Math node to a unary op drops the wire on B
-  const math = s.addNode('cv.math', [200, 200]);
-  assert.ok(s.connect([time, 'Time'], [math, 'B']));
-  s.setProps(math, { op: 'sine' });
-  assert.equal(
-    s.toJSON().links.some((l) => l.to[0] === math && l.to[1] === 'B'),
-    false,
-  );
-  const r = compile(s.toJSON(), registry);
-  assert.deepEqual(r.diagnostics, []);
-  declaredBeforeUse(r.fragment);
-});
 
 test('fire flow example compiles cleanly and animates with time', async () => {
   const { fireFlowExample, noiseExample } = await import('../../src/examples');
@@ -169,56 +42,6 @@ test('final fire flow: both stages, groups, no diagnostics', async () => {
     for (const m of new Set(src.match(/\bBP_[A-Z]+\b/g) || [])) assert.match(src, new RegExp(`#define ${m}\\b`), `${m} in ${name}`);
     assert.equal((src.match(/\{/g) || []).length, (src.match(/\}/g) || []).length, `braces in ${name}`);
   }
-});
-
-test('multi-input multiply and switch behave', () => {
-  assert.equal(registry.ports('cv.multiply', { count: 6 }).inputs.length, 6);
-  assert.equal(registry.ports('cv.multiply', { count: 99 }).inputs.length, 8);
-  const bp = mk(
-    [
-      ['s', 'cv.switch', { on: true }],
-      ['o', 'out.material'],
-    ],
-    [['s.Result', 'o.Alpha']],
-  );
-  const r = compile(bp, registry);
-  assert.deepEqual(r.diagnostics, []);
-  assert.match(r.fragment, /float v_s_Result = 1\.0;/);
-});
-
-test('image texture: samplers are shared, declared per stage, white without a name', () => {
-  const bp = mk(
-    [
-      ['a', 'tex.image', { texture: 'Noise', space: 'data' }],
-      ['b', 'tex.image', { texture: 'Noise' }],
-      ['c', 'tex.image', { texture: 'Other' }],
-      ['e', 'tex.image', {}],
-      ['m', 'cv.multiply', { dataType: 'float', count: 4 }],
-      ['o', 'out.material'],
-    ],
-    [
-      ['a.R', 'm.A'],
-      ['b.R', 'm.B'],
-      ['c.Alpha', 'm.C'],
-      ['e.R', 'm.D'],
-      ['m.Result', 'o.Alpha'],
-      ['b.Color', 'o.Color'],
-      ['c.Color', 'o.Offset'],
-    ],
-  );
-  const r = compile(bp, registry);
-  assert.deepEqual(r.diagnostics, []);
-  assert.deepEqual(r.textures, ['Noise', 'Other']);
-  assert.match(r.fragment, /uniform sampler2D uTex0;/);
-  assert.match(r.fragment, /uniform sampler2D uTex1;/);
-  assert.match(r.vertex, /uniform sampler2D uTex1;/); // Offset reads "Other" in the vertex stage
-  assert.doesNotMatch(r.vertex, /uniform sampler2D uTex0;/);
-  assert.match(r.fragment, /texture\(uTex0, \(BP_UV|\(vec3\(BP_UV, 0\.0\)\)\.xy\)/);
-  assert.match(r.fragment, /float v_a_R = t\d+_tex\.r;/); // data: no gamma
-  assert.match(r.fragment, /float v_b_R = pow\(t\d+_tex\.r, 2\.2\);/); // colour: linearised
-  assert.match(r.fragment, /float v_e_R = 1\.0;/);
-  declaredBeforeUse(r.fragment);
-  declaredBeforeUse(r.vertex);
 });
 
 test('textured final example uses the library images; generators tile', async () => {
@@ -271,7 +94,6 @@ test('normal map / bump feed the output normal; vertex stage warns', async () =>
 });
 
 test('three.js export is a valid module with three-compatible shaders', async () => {
-  const { threeModule, threeVertex, threeFragment } = await import('../../src/export-three');
   const { fireFlowFinalExample } = await import('../../src/examples');
   const { writeFileSync, mkdtempSync } = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
@@ -294,11 +116,10 @@ test('three.js export is a valid module with three-compatible shaders', async ()
 
 test('custom GLSL node: pins from text, function emitted before main, helpers first', async () => {
   const { customExample } = await import('../../src/examples');
-  const { parsePins } = await import('../../src/nodes');
   assert.deepEqual(
     parsePins('a:float, b : vec3,c:color').map((p) => [p.id, p.pinType, p.gl]),
     [
-      ['a', 'number', 'float'],
+      ['a', 'float', 'float'],
       ['b', 'vec3', 'vec3'],
       ['c', 'color', 'vec3'],
     ],
@@ -348,20 +169,7 @@ test('custom GLSL node: pins from text, function emitted before main, helpers fi
   assert.ok(w.diagnostics.some((d) => d.code === 'node-warning' && d.nodeId === 'n'));
 });
 
-test('GLSL → HLSL translation', async () => {
-  const { toHlsl } = await import('../../src/export-unity');
-  assert.equal(toHlsl('vec3 a = vec3(0.5); vec2 b = vec2(a.x, 1.0);'), 'float3 a = ((float3)(0.5)); float2 b = float2(a.x, 1.0);');
-  assert.equal(toHlsl('x = vec3(float(i) * (1.0 + y));'), 'x = ((float3)(float(i) * (1.0 + y)));');
-  assert.equal(toHlsl('mix(a, b, fract(t))'), 'lerp(a, b, frac(t))');
-  assert.equal(toHlsl('atan(v.y, v.x) + atan(z)'), 'atan2(v.y, v.x) + atan(z)');
-  assert.equal(toHlsl('mod(q.x + q.y, 2.0) + bp_mod(1.0, 2.0)'), 'bp_mod(q.x + q.y, 2.0) + bp_mod(1.0, 2.0)');
-  assert.equal(toHlsl('texture(uTex2, (v_a).xy).rgb'), 'tex2D(_Tex2, (v_a).xy).rgb');
-  assert.equal(toHlsl('texture(uTex0, vec3(BP_UV, 0.0).xy)', 'vertex'), 'tex2Dlod(_Tex0, float4(float3(BP_UV, 0.0).xy, 0.0, 0.0))');
-  assert.equal(toHlsl('dFdx(p) + inversesqrt(x) + dFdy(p)'), 'ddx(p) + rsqrt(x) + ddy(p)');
-});
-
 test('Unity shader for the textured fire flow has no GLSL left', async () => {
-  const { unityShader } = await import('../../src/export-unity');
   const { fireFlowFinalExample, customExample, normalMapExample } = await import('../../src/examples');
   for (const bp of [fireFlowFinalExample({ textures: true }), fireFlowFinalExample(), customExample(), normalMapExample()]) {
     const { text, diagnostics } = unityShader(bp, registry);
